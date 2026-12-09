@@ -1,0 +1,71 @@
+name: Verify semiconductor articles
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/verify-semiconductor.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Collect two public pages and export the first 30 verified articles
+        shell: python
+        run: |
+          import sys, pathlib, json, os
+          import urllib.parse as up
+          sys.path.insert(0, str(pathlib.Path.cwd()))
+          import crawl
+          import reader as core
+          account = '半导体行业观察'
+          biz = 'Mzg2NDgzNTQ4MA=='
+          channel = 'S10740309770755078'
+          started = core.now()
+          rows, stats = crawl.collect(core.Client(), account, biz, channel, 2)
+          source_order_descending = all(rows[i].get('published_at', '') >= rows[i+1].get('published_at', '') for i in range(len(rows)-1))
+          # Stable timestamp sort; within simultaneous messages, show the lead article first.
+          rows.sort(key=lambda r: int(up.parse_qs(up.urlsplit(r['url']).query)['idx'][0]))
+          rows.sort(key=lambda r: r.get('published_at', ''), reverse=True)
+          selected = rows[:30]
+          report = {
+            'account': account, 'biz': biz, 'channel_id': channel,
+            'provider': 'reportify_public_list', 'started_at': started,
+            'finished_at': core.now(), 'requested_limit': 30,
+            'requested_pages': 2, 'source_valid_records': len(rows),
+            'source_observed_order_descending': source_order_descending,
+            'fetched_articles': len(selected), 'returned_articles': len(selected),
+            'archive_articles': len(selected), 'new_articles': len(selected),
+            'unique_article_keys': len({core.article_key(r) for r in selected}),
+            'biz_match_records': sum(r['verification']=='biz_match' and r['biz']==biz for r in selected),
+            'coverage': 'first_30_of_third_party_recent_index',
+            'complete_history': False, 'latest_account_articles_guaranteed': False,
+            'url_liveness_checked': False, 'observed_titles': 0, 'unresolved_titles': 0,
+            'source_channel_url': 'https://reportify.cn/channels/'+channel+'/documents',
+            'workflow_url': 'https://github.com/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID'],
+            **stats,
+            'notes': ['仅代表本次第三方公开索引中最近的30条；不保证微信全号目录完整或同步及时。', '未请求微信正文；已用用户给定biz核验文章归属。', 'JSON时间为UTC；相同发布时间按图文位置idx升序排列。']
+          }
+          out = pathlib.Path('semiconductor-output')
+          core.export(out, selected, report, [])
+          print('AUDIT', json.dumps(report, ensure_ascii=False), flush=True)
+          for row in selected:
+              print('ARTICLE', json.dumps(row, ensure_ascii=False), flush=True)
+          ok = (len(selected)==30 and report['unique_article_keys']==30
+                and report['biz_match_records']==30 and not stats['errors']
+                and not stats['rejected_records'] and not stats['source_count_changed'])
+          raise SystemExit(0 if ok else 2)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semiconductor-30-${{ github.run_id }}
+          path: semiconductor-output/
+          retention-days: 14
+          if-no-files-found: error
