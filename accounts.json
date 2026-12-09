@@ -24,5 +24,15 @@
     "identity_evidence": "微信官方合集页 .album__author-name 与给定账号名一致，所有10条文章链接的__biz一致；页面cgiData提供user_name。",
     "validation_run": "https://github.com/zizisaigao/wechat-officialAccount-reader/actions/runs/45755931207",
     "coverage_note": "2026-11-26合集页显示46篇，首屏实际取得10篇。仅覆盖该合集，不是全号目录。未找到Reportify channel_id，不能与旧号国君产业研究直接合并。"
+  },
+  "半导体行业观察": {
+    "biz": "Mzg2NDgzNTQ4MA==",
+    "reportify_channel": "S10740309770755078",
+    "preferred_entrypoint": "crawl.py",
+    "identity_verified_at": "2026-12-09T08:35:56+00:00",
+    "identity_evidence": "从公开专栏前2页取得40条有效记录；按账号名称和用户提供的__biz核验，通过后导出前30条。用户文章mid=2247840919、idx=2、sn=31ce2e76b13c3ca0ac9ad54249065670匹配到《存储芯片，到顶了？》。",
+    "source_channel_url": "https://reportify.cn/channels/S10740309770755078/documents",
+    "validation_run": "https://github.com/zizisaigao/wechat-officialAccount-reader/actions/runs/48262280430",
+    "coverage_note": "2026-12-09读取来源前2页，导出最近30条；时间覆盖2026-12-06至2026-12-09（北京时间）。仅代表第三方近期收录，不保证微信全号完整、同步及时或正文当前可打开。"
   }
 }
